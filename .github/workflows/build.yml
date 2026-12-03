@@ -1,0 +1,27 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  compile:
+    # 公开仓库的 macOS runner 不消耗额度；编译要 AppKit + IOBluetooth，只能用 macOS
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 工具链
+        run: |
+          sw_vers
+          swiftc --version
+
+      - name: 编译 + 打包 .app
+        # CI 里没有 MiBuds Local Signer 证书，build.sh 会自动退回 ad-hoc 签名
+        run: ./build.sh
+
+      # 与本地 `make check` 完全同一个脚本，避免两处判断漂移
+      - name: 自检（产物 / 截图 / 关键约束）
+        run: bash tools/check.sh

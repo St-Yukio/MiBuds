@@ -1,0 +1,57 @@
+#!/bin/bash
+# 本地自检：产物、README 截图、关键约束。
+# CI 和本地跑的是同一个脚本，避免两处逻辑漂移。
+#
+#   make check        # 构建 + 自检
+#   bash tools/check.sh   # 只自检，不构建
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+
+fail=0
+step() { printf '\n== %s ==\n' "$1"; }
+ok()   { printf '  ok   %s\n' "$1"; }
+bad()  { printf '  FAIL %s\n' "$1"; fail=1; }
+
+step "构建产物"
+if [ -x build/MiBuds.app/Contents/MacOS/MiBuds ]; then
+  ok "build/MiBuds.app/Contents/MacOS/MiBuds"
+else
+  bad "没有产物，先 make build"
+fi
+
+step "README 引用的截图"
+while read -r f; do
+  if [ -f "$f" ]; then ok "$f"; else bad "缺图 $f（跑一次 make shot）"; fi
+done < <(grep -o 'docs/images/[a-z0-9-]*\.png' README.md | sort -u)
+
+step "关键约束（见 AGENTS.md）"
+# C1 控制通道不得固定 28，必须走 ControlChannelQuery
+if grep -Rn "withChannelID: *28" Sources/ 2>/dev/null; then
+  bad "C1 疑似把控制通道固定为 28"
+else
+  ok "C1 控制通道未写死"
+fi
+
+# C3 菜单栏项目不使用 isVisible（注释里提到不算；前缀可能带也可能不带文件名）
+if grep -Rn "\.isVisible *=" Sources/ | grep -i statusitem | grep -Ev '^([^:]+:)?[0-9]+:[[:space:]]*//'; then
+  bad "C3 菜单栏项目不应使用 isVisible，应置 item.length = 0"
+else
+  ok "C3 未使用 isVisible 隐藏图标"
+fi
+
+# C2 电量须在子进程读取
+if grep -q "mibudsBatteryFromChild" Sources/BudsLink.swift; then
+  ok "C2 降级态电量走子进程"
+else
+  bad "C2 未找到 --battery-json 子进程读数"
+fi
+
+# C7 刷新为一次性事务
+if grep -q "armRefresh" Sources/BudsLink.swift; then
+  ok "C7 刷新有完成信号"
+else
+  bad "C7 未找到 armRefresh"
+fi
+
+printf '\n'
+if [ $fail -eq 0 ]; then echo "全部通过"; exit 0; else echo "有检查未通过"; exit 1; fi
