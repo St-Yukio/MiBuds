@@ -6,6 +6,7 @@
 #   make install    构建并安装到 /Applications 后启动
 #   make log        跟踪运行日志
 #   make shot       重新渲染 README 用的四张截图
+#   make icon       重绘 app 图标母版并打包成 Resources/AppIcon.icns
 #   make sdp        诊断：列出 SDP 服务并逐条试开通道
 #   make probe MAC=48-73-cb-29-14-e4 CH=21,24 SEC=5 MODE=send
 #   make doctor     环境自检（工具链 / 签名证书 / 安装状态）
@@ -20,7 +21,7 @@ CH   ?= 28
 SEC  ?= 5
 MODE ?= quiet
 
-.PHONY: all build check install log shot sdp probe doctor clean
+.PHONY: all build check install log shot icon sdp probe doctor clean
 
 all: build
 
@@ -33,6 +34,11 @@ check: build
 
 install:
 	./build.sh --install
+
+# 图标母版由代码绘制，改样式只需调 tools/make-icon.swift 里的参数
+icon:
+	swift tools/make-icon.swift Resources
+	./tools/make-icns.sh
 
 # 右键菜单里的「刷新」在无头环境下没法点，需要人工验证
 log:

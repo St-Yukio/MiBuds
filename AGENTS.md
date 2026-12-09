@@ -29,6 +29,7 @@ make install    # 构建并安装到 /Applications，随后启动
 make log        # 跟踪 ~/Library/Logs/MiBuds.log（每次启动清空）
 make doctor     # 环境自检：工具链 / 签名证书 / 安装状态
 make shot       # 重新生成 README 的四张界面截图
+make icon       # 重绘图标母版并打包 Resources/AppIcon.icns
 make sdp        # 列出 SDP 服务并逐条试开 RFCOMM 通道
 ```
 
@@ -46,7 +47,8 @@ make sdp        # 列出 SDP 服务并逐条试开 RFCOMM 通道
 | `Sources/HUD.swift` | ~211 | 顶部浮层：连接横幅、模式提示、一次性提示 | 提示类交互 |
 | `Sources/AppDelegate.swift` | ~370 | 菜单栏项、popover 定位、右键菜单、快捷键、开机自启 | 菜单栏与系统集成 |
 | `Sources/Diagnostics.swift` | ~275 | SDP 探查、通道试探、离屏截图渲染 | 诊断能力 |
-| `Resources/Info.plist` | — | bundle 标识、`NSBluetoothAlwaysUsageDescription` | 权限与元信息 |
+| `Resources/Info.plist` | — | bundle 标识、`CFBundleIconFile`、`NSBluetoothAlwaysUsageDescription` | 权限与元信息 |
+| `Resources/AppIcon.icns` | — | 应用图标，构建时拷入 `Contents/Resources` | 由 `make icon` 生成，不手工编辑 |
 
 关键符号索引：
 

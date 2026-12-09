@@ -1,5 +1,7 @@
 # MiBuds
 
+<img src="docs/images/app-icon.png" width="96" alt="MiBuds 应用图标：深色圆角方块内是橙色电量环与一对白色耳机">
+
 [![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000?logo=apple&logoColor=white)](#系统要求)
 [![Swift](https://img.shields.io/badge/Swift-5-F05138?logo=swift&logoColor=white)](#工作原理)
 [![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](#工作原理)
@@ -130,17 +132,22 @@ MiBuds/
 │   ├── HUD.swift           顶部浮层（连接横幅、模式提示）
 │   ├── AppDelegate.swift   菜单栏项、弹窗交互、刷新反馈、开机自启
 │   └── Diagnostics.swift   SDP 探查 / 通道试探 / 截图渲染
-├── Resources/Info.plist
+├── Resources/
+│   ├── Info.plist          应用元信息（图标、蓝牙用途说明）
+│   ├── AppIcon.icns        应用图标（由 make icon 生成）
+│   └── AppIcon-1024.png    图标母版
 ├── docs/
 │   ├── PROTOCOL.md         协议逐字节说明
 │   ├── DESIGN.md           设计说明：分层 / 状态机 / 设计决策
-│   └── images/             README 截图（由 make shot 生成）
+│   └── images/             README 截图（由 make shot 生成）与图标缩略图
 ├── tools/
 │   ├── self-sign.command   生成自签名证书
-│   └── check.sh            自检：产物 / 截图完整性 / 实现约束
+│   ├── check.sh            自检：产物 / 截图完整性 / 实现约束
+│   ├── make-icon.swift     代码绘制图标母版
+│   └── make-icns.sh        由母版打包 .icns
 ├── AGENTS.md               维护指南：代码地图、实现约束、验证流程
 ├── CLAUDE.md               指向 AGENTS.md（Claude Code 入口）
-├── Makefile                统一入口：build / check / install / log / shot / sdp / probe / doctor
+├── Makefile                统一入口：build / check / install / log / shot / icon / sdp / probe / doctor
 ├── .github/workflows/      CI：编译并执行 tools/check.sh
 └── build.sh                构建 / 安装
 ```

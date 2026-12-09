@@ -24,6 +24,26 @@ while read -r f; do
   if [ -f "$f" ]; then ok "$f"; else bad "缺图 $f（跑一次 make shot）"; fi
 done < <(grep -o 'docs/images/[a-z0-9-]*\.png' README.md | sort -u)
 
+step "应用图标"
+# 图标既要打进 bundle，也要被 Info.plist 指到，缺任一项 Finder 只会显示通用图标
+if [ -f Resources/AppIcon-1024.png ]; then
+  ok "Resources/AppIcon-1024.png（README 引用）"
+else
+  bad "缺图标母版，跑一次 make icon"
+fi
+if [ -f build/MiBuds.app/Contents/Resources/AppIcon.icns ]; then
+  ok "AppIcon.icns 已打包"
+else
+  bad "bundle 内缺少 AppIcon.icns"
+fi
+icon_key=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' \
+             build/MiBuds.app/Contents/Info.plist 2>/dev/null)
+if [ "$icon_key" = "AppIcon" ]; then
+  ok "CFBundleIconFile = AppIcon"
+else
+  bad "CFBundleIconFile 不是 AppIcon（实际：${icon_key:-空}）"
+fi
+
 step "关键约束（见 AGENTS.md）"
 # C1 控制通道不得固定 28，必须走 ControlChannelQuery
 if grep -Rn "withChannelID: *28" Sources/ 2>/dev/null; then

@@ -19,10 +19,11 @@ SIGN_ID="${SIGN_ID:-MiBuds Local Signer}"
 
 echo "==> 清理旧构建"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-echo "==> 写入 Info.plist"
+echo "==> 写入 Info.plist 与图标"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 echo "==> 编译"
 swiftc -O Sources/*.swift \
