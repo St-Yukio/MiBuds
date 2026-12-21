@@ -42,7 +42,7 @@ make sdp        # 列出 SDP 服务并逐条试开 RFCOMM 通道
 |---|---|---|---|
 | `Sources/main.swift` | ~115 | 入口：命令行子模式拦截（`--battery-json` / `--sdp-dump` / `--probe-chan` / `--snapshot`）与 App 启动 | 新增诊断子模式 |
 | `Sources/Protocol.swift` | ~144 | miwear 帧编解码、opcode、SAFER+ E21、`Batt` / `NoiseMode` / `LinkState` 模型 | 协议字段变更 |
-| `Sources/BudsLink.swift` | ~723 | 链路状态机：选设备 → 查通道 → 认证 → 心跳轮询 → 降级重试；电量获取 | 连接、认证、电量、模式切换 |
+| `Sources/BudsLink.swift` | ~760 | 链路状态机：选设备（含连接事件监听）→ 查通道 → 认证 → 心跳轮询 → 降级重试；电量获取 | 连接、认证、电量、模式切换 |
 | `Sources/PanelView.swift` | ~527 | 弹窗卡片：`BatteryRing` 电量环、模式胶囊、页脚按钮、刷新反馈 | 界面布局 |
 | `Sources/HUD.swift` | ~211 | 顶部浮层：连接横幅、模式提示、一次性提示 | 提示类交互 |
 | `Sources/AppDelegate.swift` | ~370 | 菜单栏项、popover 定位、右键菜单、快捷键、开机自启 | 菜单栏与系统集成 |
@@ -113,6 +113,12 @@ Redmi Buds 5 Pro Gaming 为 `xiaoai`/ch24。依据：`openRFCOMMChannelAsync` �
 依据：TCC 要求蓝牙访问位于具备 `NSBluetoothAlwaysUsageDescription` 的 bundle 内，
 直接执行 `.app` 内的二进制或以 `swiftc` 编译的独立程序调用 `IOBluetoothDevice.pairedDevices()`
 均会异常终止。全部诊断模式经 `/tmp/*.request` 标志文件触发应用运行时执行。
+
+
+**C11 连接发现由系统连接事件驱动，4s 轮询仅作兜底。**
+依据：`IOBluetoothDevice` 的 `register(forConnectNotifications:)` 在设备建立连接时立即回调，
+不必等待轮询周期；回调可能早于 `isConnected()` 刷新，需带短延迟并允许补查。
+移除事件监听或调整轮询节奏前，须先确认二者的行为仍然成立。
 
 ## 变更流程
 

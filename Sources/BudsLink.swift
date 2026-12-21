@@ -78,6 +78,10 @@ final class BudsLink: NSObject, IOBluetoothRFCOMMChannelDelegate {
     private var channelQueries: [ControlChannelQuery] = []
     private var channelResolving = false
 
+    /// 系统级蓝牙连接事件：任意设备连上时回调，用来在耳机上线的瞬间触发探测，
+    /// 不必等 4 秒一次的轮询（轮询保留作兜底）
+    private var connectNote: IOBluetoothUserNotification?
+
     override init() {
         super.init()
         // 启动时不回填记忆值：未连接状态不该显示上一次的电量
@@ -106,6 +110,7 @@ final class BudsLink: NSObject, IOBluetoothRFCOMMChannelDelegate {
     func start() {
         fputs("", fopen(LOG_PATH, "w"))   // 清空日志
         log("=== MiBuds 启动 ===")
+        registerConnectEvent()
         retryTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
             self?.tick()
         }
@@ -124,6 +129,50 @@ final class BudsLink: NSObject, IOBluetoothRFCOMMChannelDelegate {
         }
         RunLoop.main.add(pollTimer!, forMode: .common)
         showLinking = true
+        tick()
+    }
+
+    // MARK: 连接事件（系统通知）
+
+    /// 注册「任意蓝牙设备已连接」的事件通知。
+    /// 类方法版本对所有设备生效，回调接收两个参数：通知对象与刚连上的设备。
+    /// 收到后先按设备名过滤，再立即触发一次探测；回调线程不保证，统一派回主队列处理。
+    private func registerConnectEvent() {
+        connectNote = IOBluetoothDevice.register(
+            forConnectNotifications: self,
+            selector: #selector(bluetoothDeviceConnected(_:_:)))
+        if connectNote != nil {
+            log("已注册蓝牙连接事件（耳机连上即探测）")
+        } else {
+            log("蓝牙连接事件注册失败，退回 4s 轮询")
+        }
+    }
+
+    @objc private func bluetoothDeviceConnected(_ note: IOBluetoothUserNotification?,
+                                                _ device: IOBluetoothDevice?) {
+        guard let device else { return }
+        let n = (device.name ?? "").uppercased()
+        guard n.contains("REDMI") || n.contains("XIAOMI") else { return }
+        log("蓝牙连接事件：\(device.name ?? "?")，准备立即探测")
+        // 事件偶尔早于 isConnected() 状态刷新到达，先稍等，再最多补两次
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            self?.kickAfterConnect(device, attempt: 0)
+        }
+    }
+
+    private func kickAfterConnect(_ device: IOBluetoothDevice, attempt: Int) {
+        guard state != .ready, state != .blocked else { return }
+        guard device.isConnected() else {
+            if attempt < 2 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                    self?.kickAfterConnect(device, attempt: attempt + 1)
+                }
+            }
+            return
+        }
+        log("\(device.name ?? "?") 已连接，跳过等待立即探测")
+        openDeadline = nil          // 清掉退避等待
+        lastTickAt = Date()         // 防止下一轮轮询误报主线程卡顿
         tick()
     }
 

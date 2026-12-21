@@ -83,5 +83,12 @@ else
   bad "C7 未找到 armRefresh"
 fi
 
+# C11 连接发现由系统连接事件驱动（轮询仅作兜底）
+if grep -q "registerConnectEvent" Sources/BudsLink.swift; then
+  ok "C11 已注册蓝牙连接事件"
+else
+  bad "C11 未找到 registerConnectEvent"
+fi
+
 printf '\n'
 if [ $fail -eq 0 ]; then echo "全部通过"; exit 0; else echo "有检查未通过"; exit 1; fi
