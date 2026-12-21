@@ -32,10 +32,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPopo
         UserDefaults.standard.removeObject(forKey: "NSStatusItem Visible MiBudsStatusItem")
         UserDefaults.standard.removeObject(forKey: "NSStatusItem Visible Item-0")
 
-        // 状态栏项建好就一直在（宽度随状态折叠/展开）：
-        // 运行过程中反复 removeStatusItem 再新建，新项会被挪进不可见区，图标就再也不出现
-        statusItem = makeStatusItem()
-        statusItem?.length = 0
+        // 未连接时不创建状态栏项：length = 0 只折叠内容，槽位仍在菜单栏里，
+        // 点一下就会冒出系统的最小占位圆。改为「连接时创建、断开时移除」，
+        // 菜单栏上连可点击的空白区域都不留。
         barShown = false
 
         panelView.onMode = { [weak self] m in self?.link.setMode(m) }
@@ -176,25 +175,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPopo
     }
 
     private func syncStatusItemVisibility() {
-        guard let item = statusItem else { return }
         let shouldShow = budsAttached || revealed
         guard barShown != shouldShow else { return }
         barShown = shouldShow
         if shouldShow {
-            // 先给内容再给宽度，避免先闪一下空白
+            // 连接时才真正创建：先给内容再给宽度，避免先闪一下空白
+            let item = statusItem ?? makeStatusItem()
+            statusItem = item
             item.button?.title = barTitle()
             item.button?.toolTip = barTip()
             item.length = NSStatusItem.variableLength
             log(budsAttached ? "耳机已连接，显示菜单栏图标" : "临时唤出菜单栏图标")
         } else {
-            // 只折叠宽度，绝不 removeStatusItem / isVisible：
-            // 这两条路都会让状态栏项被系统（或 Ice 之类的菜单栏管理器）
-            // 挪到屏幕外的「隐藏区」，之后再想让它回来就没戏了。
-            // 宽度 0 时既不占位、也不改变窗口归属，恢复时原位回来。
-            item.length = 0
-            item.button?.title = ""
+            // 断开后直接移除，不走「折叠宽度」：后者会在菜单栏留下一个
+            // 可点击的空白槽位（点一下会弹出系统的最小占位圆）
+            if let item = statusItem {
+                NSStatusBar.system.removeStatusItem(item)
+                statusItem = nil
+            }
             popover?.performClose(nil)
-            log("耳机未连接，隐藏菜单栏图标")
+            log("耳机未连接，移除菜单栏图标")
         }
     }
 

@@ -77,11 +77,10 @@ Redmi Buds 5 Pro Gaming 为 `xiaoai`/ch24。依据：`openRFCOMMChannelAsync` �
 `BluetoothManager` 私有框架在应用内 `pairedDevices` 返回空。实现为同一可执行文件以
 `--battery-json <MAC>` 启动子进程读取一次（`mibudsBatteryFromChild`），子进程不持有旧缓存。
 
-**C3 菜单栏项目常驻，隐藏通过宽度折叠实现。**
-依据：`isVisible = false` 在 macOS 14 会将项目窗口移出屏幕且不因复位而复原，并向应用偏好写入
-`NSStatusItem Visible <autosaveName> = 0`，使后续同名项目创建即隐藏；运行期 `removeStatusItem` 后
-重建的项目会归入不可见区。因此项目只创建一次，隐藏置 `item.length = 0`，显示置
-`NSStatusItem.variableLength`，且不使用 `autosaveName`。
+**C3 菜单栏项目按连接状态创建与移除，未连接时不占位。**
+依据：`item.length = 0` 只折叠内容，槽位仍留在菜单栏且可点击，点击后系统会绘制一个最小占位圆；
+`isVisible = false` 仅将项目淡显，并未隐藏。因此未连接（且未临时唤出）时调用 `removeStatusItem`
+并置空引用，连接时新建，不使用 `autosaveName`。新建项目可能落在菜单栏最左端，属系统安排。
 
 **C4 轮换池准入为「已配对 + 受支持 + 当前已连接」，且打开通道前复核。**
 依据：对未连接设备发起连接需等待超时，并在蓝牙协议栈累积挂起请求；`attemptOpen` 回到主线程时

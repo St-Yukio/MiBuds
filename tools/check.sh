@@ -52,11 +52,21 @@ else
   ok "C1 控制通道未写死"
 fi
 
-# C3 菜单栏项目不使用 isVisible（注释里提到不算；前缀可能带也可能不带文件名）
+# C3 未连接时不保留菜单栏槽位：不用 isVisible 淡化、不用 length = 0 折叠，而是移除项目
 if grep -Rn "\.isVisible *=" Sources/ | grep -i statusitem | grep -Ev '^([^:]+:)?[0-9]+:[[:space:]]*//'; then
-  bad "C3 菜单栏项目不应使用 isVisible，应置 item.length = 0"
+  bad "C3 菜单栏项目不应使用 isVisible"
 else
-  ok "C3 未使用 isVisible 隐藏图标"
+  ok "C3 未使用 isVisible"
+fi
+if grep -Rn "\.length *= *0" Sources/ | grep -Ev '^([^:]+:)?[0-9]+:[[:space:]]*//' | grep -q .; then
+  bad "C3 仍用 length = 0 折叠（会留下可点击的空白槽位）"
+else
+  ok "C3 未用 length = 0 折叠"
+fi
+if grep -q "removeStatusItem" Sources/AppDelegate.swift; then
+  ok "C3 未连接时移除菜单栏项目"
+else
+  bad "C3 未找到 removeStatusItem"
 fi
 
 # C2 电量须在子进程读取
