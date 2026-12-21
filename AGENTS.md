@@ -100,10 +100,11 @@ Redmi Buds 5 Pro Gaming 为 `xiaoai`/ch24。依据：`openRFCOMMChannelAsync` �
 `reconnect()` 中须先 `teardown()` 再 `armRefresh()`；`tick()` 中的超时判定须位于 `guard !connected` 之前，
 否则就绪态下提前返回，超时分支不可达。界面侧的兜底计时器仅负责复位按钮，不得参与结果判定。
 
-**C8 断开判定同时依赖回调与轮询。**
+**C8 断连判定以系统断连事件为主，通道回调与轮询作兜底。**
 依据：`rfcommChannelClosed` 在耳机入盒、被其他设备接管等场景下不保证送达；`isConnected()`
-存在瞬时抖动。`tick()` 在 `guard !connected` 之前对 `.ready` / `.blocked` 每 2 秒调用
-`verifyLinkAlive()`，首次为假时不动作，0.5 秒后复核仍为假才 `teardown()`。
+存在瞬时抖动。对当前设备登记 `register(forDisconnectNotification:selector:)`，事件到达且
+`isConnected()` 为假时立即 `teardown()`；同时保留 `tick()` 中每 30 秒一次的 `verifyLinkAlive()`
+作为兜底（放在 `guard !connected` 之前，首次为假不动作，0.5 秒后复核仍为假才 `teardown()`）。
 
 **C9 降级态电量轮询为 60s / 30s 双档，poke 冷却 20s。**
 有读数时 60 秒、无读数时 30 秒，取值为 `sysPollInterval`。`pokeBattery()` 冷却须小于 30 秒，

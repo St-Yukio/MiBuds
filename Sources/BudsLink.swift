@@ -81,6 +81,10 @@ final class BudsLink: NSObject, IOBluetoothRFCOMMChannelDelegate {
     /// 系统级蓝牙连接事件：任意设备连上时回调，用来在耳机上线的瞬间触发探测，
     /// 不必等 4 秒一次的轮询（轮询保留作兜底）
     private var connectNote: IOBluetoothUserNotification?
+    /// 当前设备的断连事件：蓝牙链路一断就收尾，不必等 30 秒一次的连接复查兜底
+    private var disconnectNote: IOBluetoothUserNotification?
+    /// 同一次连接可能连发多条事件（各 profile 各一条），1 秒内只探测一次
+    private var lastConnectKick = Date.distantPast
 
     override init() {
         super.init()
@@ -170,10 +174,35 @@ final class BudsLink: NSObject, IOBluetoothRFCOMMChannelDelegate {
             }
             return
         }
+        // 同一次连接会按 profile 连发多条事件，1 秒内只处理一次
+        guard Date().timeIntervalSince(lastConnectKick) > 1.0 else { return }
+        lastConnectKick = Date()
         log("\(device.name ?? "?") 已连接，跳过等待立即探测")
         openDeadline = nil          // 清掉退避等待
         lastTickAt = Date()         // 防止下一轮轮询误报主线程卡顿
         tick()
+    }
+
+    /// 给当前设备登记断连事件。蓝牙链路一断就立即收尾，
+    /// 2 秒一次的连接复查保留作兜底（事件不保证每次都送达）。
+    private func registerDisconnectEvent(_ dev: IOBluetoothDevice) {
+        disconnectNote?.unregister()
+        disconnectNote = dev.register(
+            forDisconnectNotification: self,
+            selector: #selector(bluetoothDeviceDisconnected(_:_:)))
+    }
+
+    @objc private func bluetoothDeviceDisconnected(_ note: IOBluetoothUserNotification?,
+                                                   _ device: IOBluetoothDevice?) {
+        guard let device else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            guard let cur = self.device, cur.addressString == device.addressString else { return }
+            // 可能只是某条 profile 断开（如 A2DP），ACL 还在就交给连接复查处理
+            guard !device.isConnected() else { return }
+            log("蓝牙断开事件：\(device.name ?? "?")，立即收尾")
+            self.teardown()
+        }
     }
 
     func reconnect(onDone: ((Bool) -> Void)? = nil) {
@@ -230,9 +259,9 @@ final class BudsLink: NSObject, IOBluetoothRFCOMMChannelDelegate {
         lastTickAt = now
         if gap > 12 { log("主线程卡顿约 \(Int(gap))s（定时器被阻塞）") }
 
-        // 断开兜底：通道关闭回调在「耳机被拿走 / 合盖 / 被别的设备抢走」时经常不送达，
-        // 之前要等下一次重试（12–45s）才发现，界面就一直挂着上一次的电量
-        if state == .ready || state == .blocked, Date().timeIntervalSince(lastLinkCheck) > 2 {
+        // 断开兜底：正常由系统断连事件立即收尾，这里只做低频复查，
+        // 防止事件丢失后界面一直挂着上一次的电量
+        if state == .ready || state == .blocked, Date().timeIntervalSince(lastLinkCheck) > 30 {
             lastLinkCheck = Date()
             verifyLinkAlive()
         }
@@ -312,6 +341,7 @@ final class BudsLink: NSObject, IOBluetoothRFCOMMChannelDelegate {
             log("候选设备：\(dev.name ?? "?") (\(dev.addressString ?? "?"))")
         }
         device = dev
+        registerDisconnectEvent(dev)
         if let n = dev.name, !n.isEmpty { name = n }
         // 只有首次启动 / 手动点重连时才显示「正在连接」；
         // 后台自动重试保持静默，否则界面会每十几秒在「连接中」和「未连接」之间跳一次
@@ -495,6 +525,8 @@ final class BudsLink: NSObject, IOBluetoothRFCOMMChannelDelegate {
     }
 
     private func teardown() {
+        disconnectNote?.unregister()
+        disconnectNote = nil
         channel?.close()
         channel = nil
         buf.removeAll()

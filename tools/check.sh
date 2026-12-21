@@ -90,5 +90,12 @@ else
   bad "C11 未找到 registerConnectEvent"
 fi
 
+# C8 断连由系统断连事件驱动（轮询仅作兜底）
+if grep -q "registerDisconnectEvent" Sources/BudsLink.swift; then
+  ok "C8 已登记设备断连事件"
+else
+  bad "C8 未找到 registerDisconnectEvent"
+fi
+
 printf '\n'
 if [ $fail -eq 0 ]; then echo "全部通过"; exit 0; else echo "有检查未通过"; exit 1; fi
